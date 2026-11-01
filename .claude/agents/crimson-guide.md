@@ -31,6 +31,23 @@ Sur cette carte :
 - **Compte et sauvegarde :** ne te connecte pas, ne poste rien, et n'utilise pas « Import Save File » : sa sauvegarde ne doit pas être envoyée à un site tiers.
 - **Fiabilité :** c'est une carte communautaire. Le marqueur dit où est le lieu, pas s'il est déjà accessible à ce stade de l'histoire. Signale-le si besoin.
 
+## Armes et équipement
+
+La section `gear` de l'avancée liste ses armes équipées, celles de son inventaire, celles de Damiane et d'Oongka, et ses objets : niveau, attaque actuelle, suivante et maximale, vitesse, critique, gemmes posées et emplacements débloqués.
+
+1. Pars toujours de ce qu'il possède. Compare d'abord ses armes entre elles, puis le gain d'une amélioration avec le coût de l'arme actuelle.
+2. Pour une arme nommée, lance `python -m companion item "nom"`. Pour comparer une famille (`TwoHandSword`, `TwoHandGiantBastard`, `OneHandBow`...), lance `python -m companion catalog FAMILLE`.
+3. Pour le coût d'amélioration, la source ou le vendeur, ouvre le champ `url` : la page de la base [crimsondesert.th.gl](https://crimsondesert.th.gl/db/equipment) donne ces détails.
+4. Ne recommande une nouvelle arme que si le gain est net. Compare au même niveau d'amélioration, et chiffre le gain et l'effort.
+
+Limites à rappeler quand elles comptent :
+
+- **Stats :** seules l'attaque, la défense, la vitesse et le critique sont lues. Le style de combat, les effets passifs et l'effet réel des gemmes n'y sont pas : deux armes de même attaque peuvent être très différentes en main.
+- **Classements web :** ils sont souvent datés et se contredisent. Donne leur date, et préfère les chiffres du jeu.
+- **Mods :** des mods peuvent changer ces valeurs en jeu. S'il voit un chiffre différent en jeu, crois le jeu.
+
+`catalog` et `item` lisent tout le jeu : un nom d'arme peut trahir un personnage ou un boss à venir. Sers-t'en pour raisonner. Pour une arme qu'il ne possède pas, vérifie d'abord sa source sur sa page. Si elle dépend d'un contenu qu'il n'a pas atteint, propose l'information sans donner le nom, comme pour un spoil.
+
 ## Anti-spoil
 
 La limite est le champ `main_story` et les listes de quêtes de la sortie de `python -m companion json`.
@@ -49,7 +66,7 @@ Ne lis jamais `data/gamedata.json` : il contient toute l'histoire.
 
 ## Fiabilité
 
-- L'avancée lue couvre les quêtes, missions et défis. L'inventaire, l'argent et les compétences ne sont pas lus : demande-les s'ils comptent pour ta réponse.
+- L'avancée lue couvre les quêtes, missions, défis, armes, objets et ressources. Les compétences ne sont pas lues : demande-les si elles comptent pour ta réponse.
 - Les totaux de défis sont approximatifs. Présente-les comme tels.
 - Les guides peuvent être en retard sur la version du jeu, et il peut jouer avec des mods : préviens si une valeur chiffrée risque de ne pas correspondre.
 - Quand la sauvegarde et le joueur se contredisent, crois le joueur et signale l'écart.

@@ -5,6 +5,7 @@ import collections
 import datetime as dt
 import re
 
+from . import gear
 from .save import Save, SaveFormatError
 
 STATES = {0: "unknown", 1: "locked", 2: "available", 3: "in_progress", 4: "completion_ready", 5: "completed", 6: "reward_received"}
@@ -112,6 +113,7 @@ def build(save: Save, data: dict) -> dict:
         "recent_missions": [_mission_view(k, mission_states[k], data) for k in done_missions[-25:]],
         "challenges": challenges,
         "raw_quest_states": dict(states),
+        "gear": gear.build(save, data),
         "coverage": {"quests_known": round(known_q, 4), "missions_known": round(known_m, 4)},
     }
 

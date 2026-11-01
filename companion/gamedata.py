@@ -15,8 +15,14 @@ CACHE = DATA_DIR / "gamedata.json"
 STATIC_DIR = "gamedata/binarystaticinfo__/bin/"
 LANGUAGES = {"fr": "fre", "en": "eng"}
 CATEGORIES = {0: "side", 12: "regional", 13: "main"}
-_LOC_KEY = re.compile(rb"[\x10-\x14]\x00\x00\x00(\d{16,20})")
+CACHE_VERSION = 2
+_LOC_KEY = re.compile(rb"[\x05-\x14]\x00\x00\x00(\d{5,20})")
 _MISSION_PARENT_OFFSET = 33
+_STAT_DAMAGE = re.compile(rb"\x42\x42\x0f\x00(.{4})", re.S)
+_STAT_DEFENSE = re.compile(rb"\x43\x42\x0f\x00(.{4})", re.S)
+_STAT_SCALE = 1000
+_STAT_ATTACK_SPEED = b"\x4a\x42\x0f\x00"
+_STAT_CRITICAL = b"\x47\x42\x0f\x00"
 
 
 def parse_paloc(blob: bytes) -> dict[str, str]:
@@ -69,6 +75,47 @@ def _texts(body: bytes, row: dict, strings: dict[str, dict[str, str]], limit: in
     return texts
 
 
+def _stat_by_level(pattern: re.Pattern, body: bytes, row: dict) -> list[float]:
+    """Stat value at each refinement level, in the order the item record lists them."""
+    values = []
+    for match in pattern.finditer(body, row["fields"], row["end"]):
+        value = struct.unpack("<I", match.group(1))[0]
+        if value >= 10_000_000:
+            continue
+        # The refinement table only ever grows: a smaller value belongs to another part of the record.
+        if values and value / _STAT_SCALE < values[-1]:
+            break
+        values.append(value / _STAT_SCALE)
+    return values
+
+
+def _level_by_refinement(key: bytes, body: bytes, row: dict) -> list[int]:
+    """Level-type stat (attack speed, critical rate) at each refinement level."""
+    values = []
+    for match in re.finditer(re.escape(key) + rb"(.)", body[row["fields"]:row["end"]], re.S):
+        value = match.group(1)[0]
+        if values and value < values[-1]:
+            break
+        values.append(value)
+    return values
+
+
+def _read_strings(game: Path, table: str) -> dict[str, dict[str, str]]:
+    strings = {}
+    for lang, folder in LANGUAGES.items():
+        target = f"gamedata/stringtable/binary__/{folder}/{table}.paloc"
+        for group in sorted(game.iterdir()):
+            if not (group / "0.pamt").exists() or not group.name.isdigit() or int(group.name) < 19:
+                continue
+            entry = next((e for e in paz.read_index(group) if e.path == target), None)
+            if entry:
+                strings[lang] = parse_paloc(paz.read_file(game, entry))
+                break
+        else:
+            raise FileNotFoundError(f"Textes {folder}/{table} introuvables")
+    return strings
+
+
 def fingerprint(game: Path) -> str:
     pamt = (game / "0008" / "0.pamt").stat()
     return f"{pamt.st_size}-{int(pamt.st_mtime)}"
@@ -82,18 +129,7 @@ def build(game: Path) -> dict:
                 return paz.read_file(game, entry)
         raise FileNotFoundError(f"{name} introuvable dans les archives du jeu")
 
-    strings = {}
-    for lang, folder in LANGUAGES.items():
-        for group in sorted(game.iterdir()):
-            if not (group / "0.pamt").exists() or not group.name.isdigit() or int(group.name) < 19:
-                continue
-            target = f"gamedata/stringtable/binary__/{folder}/quest.paloc"
-            entry = next((e for e in paz.read_index(group) if e.path == target), None)
-            if entry:
-                strings[lang] = parse_paloc(paz.read_file(game, entry))
-                break
-        else:
-            raise FileNotFoundError(f"Textes {folder} introuvables")
+    strings = _read_strings(game, "quest")
 
     quest_body = static("questinfo.staticinfobody")
     quests = {}
@@ -118,16 +154,28 @@ def build(game: Path) -> dict:
                                 "summary": texts[2] if len(texts) > 2 else None}
         if parent in quests:
             quests[parent]["missions"].append(row["key"])
-    return {"fingerprint": fingerprint(game), "quests": quests, "missions": missions}
+
+    item_strings = _read_strings(game, "item")
+    item_body = static("iteminfo.staticinfobody")
+    items = {}
+    for row in read_rows(static("iteminfo.staticinfoheader"), item_body):
+        texts = _texts(item_body, row, item_strings, 1)
+        items[row["key"]] = {"name": row["name"], "title": texts[0] if texts else None,
+                             "damage": _stat_by_level(_STAT_DAMAGE, item_body, row),
+                             "defense": _stat_by_level(_STAT_DEFENSE, item_body, row),
+                             "attack_speed": _level_by_refinement(_STAT_ATTACK_SPEED, item_body, row),
+                             "critical": _level_by_refinement(_STAT_CRITICAL, item_body, row)}
+    return {"version": CACHE_VERSION, "fingerprint": fingerprint(game), "quests": quests, "missions": missions, "items": items}
 
 
 def load(game: Path, refresh: bool = False) -> dict:
     if not refresh and CACHE.exists():
         cached = json.loads(CACHE.read_text(encoding="utf-8"))
-        if cached.get("fingerprint") == fingerprint(game):
-            return {"fingerprint": cached["fingerprint"],
+        if cached.get("version") == CACHE_VERSION and cached.get("fingerprint") == fingerprint(game):
+            return {"version": CACHE_VERSION, "fingerprint": cached["fingerprint"],
                     "quests": {int(k): v for k, v in cached["quests"].items()},
-                    "missions": {int(k): v for k, v in cached["missions"].items()}}
+                    "missions": {int(k): v for k, v in cached["missions"].items()},
+                    "items": {int(k): v for k, v in cached["items"].items()}}
     data = build(game)
     DATA_DIR.mkdir(exist_ok=True)
     CACHE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")

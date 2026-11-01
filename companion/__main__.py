@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from . import gamedata, paths, progress
+from . import gamedata, gear, paths, progress
 from .save import Save, SaveFormatError
 
 
@@ -40,22 +40,58 @@ def print_status(state: dict) -> None:
         print(f"  - {item['label']} : {item['done']}/{item['total']}")
 
 
+def weapon_line(item: dict) -> str:
+    parts = [f"+{item['level']}"]
+    for key, name in (("damage", "attaque"), ("defense", "défense")):
+        stat = item.get(key)
+        if stat:
+            parts.append(f"{name} {stat['now']:g}" + (f" (suivant {stat['next']:g}, max {stat['max']:g})" if stat["next"] is not None else ""))
+    for key, name in (("attack_speed", "vitesse"), ("critical", "critique")):
+        if item.get(key):
+            parts.append(f"{name} Nv {item[key]['now']}")
+    parts.append(f"gemmes {item['sockets_filled']}/{item['sockets_unlocked']}")
+    count = f" x{item['count']}" if item["count"] > 1 else ""
+    return f"  - {label(item)}{count} [{item['type']}] : {', '.join(parts)}"
+
+
+def print_gear(state: dict) -> None:
+    gear_state = state["gear"]
+    print("\nArmes équipées :")
+    for item in gear_state["equipped_weapons"]:
+        print(weapon_line(item))
+    print("\nArmes dans l'inventaire :")
+    for item in gear_state["owned_weapons"]:
+        print(weapon_line(item))
+    for name, gear_set in gear_state["companions"].items():
+        print(f"\nArmes de {name} :")
+        for item in gear_set["weapons"]:
+            print(weapon_line(item))
+    print("\nArgent et ressources : " + ", ".join(f"{m['count']} {m['name']} [{m['internal']}]" for m in gear_state["money"]))
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="companion", description=__doc__)
-    parser.add_argument("command", nargs="?", default="status", choices=("status", "json", "quest"))
+    parser.add_argument("command", nargs="?", default="status",
+                        choices=("status", "json", "quest", "gear", "item", "catalog"))
     parser.add_argument("query", nargs="?")
     parser.add_argument("--slot", help="Slot precis, ex. slot100 (defaut : le plus recent)")
     parser.add_argument("--refresh", action="store_true", help="Reconstruire les donnees depuis le jeu")
     parser.add_argument("--spoilers", action="store_true", help="Quest : montrer aussi ce qui n'est pas atteint")
     args = parser.parse_args()
-    if args.command == "quest" and not args.query:
-        parser.error("quest demande un texte a chercher")
+    if args.command in ("quest", "item") and not args.query:
+        parser.error(f"{args.command} demande un texte a chercher")
 
     try:
         game = paths.game_dir()
         data = gamedata.load(game, args.refresh)
+        if args.command == "item":
+            print(json.dumps(gear.find(args.query, data), ensure_ascii=False, indent=1))
+            return 0
+        if args.command == "catalog":
+            print(json.dumps(gear.catalog(args.query or "", data), ensure_ascii=False, indent=1))
+            return 0
         save = Save(paths.latest_save(args.slot))
         if args.command == "quest":
             print(json.dumps(progress.lookup(args.query, save, data, args.spoilers), ensure_ascii=False, indent=1))
@@ -70,6 +106,8 @@ def main() -> int:
     (paths.STATE_DIR / "latest.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     if args.command == "json":
         print(json.dumps(state, ensure_ascii=False, indent=1))
+    elif args.command == "gear":
+        print_gear(state)
     else:
         print_status(state)
     return 0

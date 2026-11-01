@@ -6,7 +6,7 @@ import unittest
 import lz4.block
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 
-from companion import gamedata, paz, progress, save
+from companion import gamedata, gear, paz, progress, save
 
 
 class Lookup3(unittest.TestCase):
@@ -70,14 +70,59 @@ class Decrypt(unittest.TestCase):
 
 
 class FakeSave:
-    def __init__(self, quests, missions):
+    def __init__(self, quests, missions, stream=()):
         self.states = {"QuestStateData": quests, "MissionStateData": missions}
+        self.stream = stream
 
     def block(self, name):
         return name
 
     def elements(self, block, type_name):
         return iter(self.states[type_name])
+
+    def walk(self, block):
+        return iter(self.stream.get(block, [])) if self.stream else iter(())
+
+
+class ItemStats(unittest.TestCase):
+    def _row(self, body):
+        return {"fields": 0, "end": len(body)}
+
+    def test_refinement_table_stops_at_unrelated_value(self):
+        body = b"".join(b"\x42\x42\x0f\x00" + struct.pack("<I", v) for v in (16000, 18000, 43000, 2000))
+        self.assertEqual(gamedata._stat_by_level(gamedata._STAT_DAMAGE, body, self._row(body)), [16, 18, 43])
+
+    def test_level_stat(self):
+        body = b"".join(gamedata._STAT_CRITICAL + bytes([v]) for v in (2, 2, 3, 0))
+        self.assertEqual(gamedata._level_by_refinement(gamedata._STAT_CRITICAL, body, self._row(body)), [2, 2, 3])
+
+    def test_weapon_type(self):
+        self.assertEqual(gear.weapon_type("Hwando_TwoHandSword"), "TwoHandSword")
+        self.assertIsNone(gear.weapon_type("Canta_PlateArmor_Armor"))
+        self.assertIsNone(gear.weapon_type("Oongka_Plate_Glove"))
+
+    def test_stat_follows_refinement_level(self):
+        items = {7: {"name": "X_TwoHandSword", "title": {"fr": "X", "en": "X"}, "damage": [16.0, 18.0, 20.0]}}
+        view = gear._item_view({"_itemKey": 7, "_enchantLevel": 1, "_validSocketCount": 3}, [9], items)
+        self.assertEqual(view["damage"], {"now": 18.0, "base": 16.0, "max": 20.0, "next": 20.0})
+        self.assertEqual((view["sockets_filled"], view["sockets_unlocked"]), (1, 3))
+
+    def test_level_above_table_stays_on_last_value(self):
+        items = {7: {"name": "X_TwoHandSword", "title": None, "damage": [16.0, 18.0]}}
+        view = gear._item_view({"_itemKey": 7, "_enchantLevel": 9}, [], items)
+        self.assertEqual(view["damage"]["now"], 18.0)
+        self.assertIsNone(view["damage"]["next"])
+
+    def test_read_items_separates_equipped_reserved_and_sockets(self):
+        items = {1: {"name": "A_OneHandBow"}, 2: {"name": "Apple"}, 3: {"name": "Gem"}}
+        stream = {"EquipmentSaveData": [
+            ("EquipSlotElementSaveData", {}), ("ItemSaveData", {"_itemKey": 1}),
+            ("ItemSocketSaveData", {"_itemKey": 3}), ("ItemSocketSaveData", {}),
+            ("UseItemReserveSlotElementSaveData", {}), ("ItemSaveData", {"_itemKey": 2}),
+        ]}
+        found = gear._read_items(FakeSave([], [], stream), "EquipmentSaveData", items)
+        self.assertEqual([(owner, view["key"], view["sockets_filled"]) for owner, view in found],
+                         [("EquipSlotElementSaveData", 1, 1), ("UseItemReserveSlotElementSaveData", 2, 0)])
 
 
 class Spoilers(unittest.TestCase):

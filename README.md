@@ -30,6 +30,18 @@ python -m companion json
 python -m companion quest "Family Concerns"
 ```
 
+```bash
+python -m companion gear
+```
+
+```bash
+python -m companion item "Hwando"
+```
+
+```bash
+python -m companion catalog TwoHandSword
+```
+
 | Option | Effet |
 |---|---|
 | `--slot slot100` | Lit un slot précis (par défaut : le plus récent) |
@@ -42,14 +54,16 @@ python -m companion quest "Family Concerns"
 |---|---|
 | `companion/save.py` | Déchiffre la sauvegarde (ChaCha20, LZ4, contrôle HMAC) et lit son schéma |
 | `companion/paz.py` | Lit les archives du jeu |
-| `companion/gamedata.py` | Construit les noms FR/EN des quêtes et missions depuis les fichiers du jeu |
-| `companion/progress.py` | Croise les deux et produit `state/latest.json`, limité à ce que tu as atteint |
+| `companion/gamedata.py` | Construit les noms FR/EN et les statistiques des quêtes, missions et objets depuis les fichiers du jeu |
+| `companion/gear.py` | Lit tes armes, objets et ressources, et compare les armes du jeu |
+| `companion/progress.py` | Croise le tout et produit `state/latest.json`, limité à ce que tu as atteint |
 
 L'outil ne fait que lire : il n'écrit jamais dans la sauvegarde ni dans le dossier du jeu. `data/` et `state/` sont générés en local et restent hors du dépôt, car ils contiennent des textes du jeu et ton avancée.
 
 ## Limites connues
 
-- **Lu :** quêtes, missions et défis. L'inventaire, l'argent et les compétences ne sont pas encore lus.
+- **Lu :** quêtes, missions, défis, armes, objets et ressources. Les compétences ne sont pas encore lues.
+- **Statistiques d'armes :** attaque, défense, vitesse et critique seulement. Le style de combat, les effets passifs et l'effet des gemmes ne sont pas lus.
 - **États :** la table d'états vient d'un projet tiers. Une mission est considérée comme faite si elle a une date de fin ou l'état terminé.
 - **Défis :** les compteurs sont approximatifs, car le total peut inclure des variantes.
 - **Mises à jour du jeu :** le format peut changer. L'outil s'arrête alors avec une erreur plutôt que de donner une avancée fausse.

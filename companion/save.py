@@ -100,23 +100,27 @@ class Save:
                 return block
         raise SaveFormatError(f"Bloc {name} absent de la sauvegarde")
 
-    def elements(self, block: Block, type_name: str) -> Iterator[dict]:
-        """Yield the leading fixed-size fields of every inline list element of a type."""
-        wanted = self.type_by_name.get(type_name)
-        if wanted is None:
-            raise SaveFormatError(f"Type {type_name} absent du schema")
+    def walk(self, block: Block) -> Iterator[tuple[str, dict]]:
+        """Yield (type name, leading fixed-size fields) for every inline element, in file order."""
         raw = self.raw
         pos = raw.find(_SENTINEL, block.offset, block.end)
         while pos != -1:
             if pos + 12 <= block.end and self._u32(pos + 8) == pos + 12:
                 type_index = struct.unpack_from("<H", raw, pos - 3)[0]
-                if type_index == wanted["index"]:
+                if type_index < len(self.types):
                     for n in range(1, 17):
                         head = pos - 5 - n
                         if head >= block.offset and struct.unpack_from("<H", raw, head)[0] == n:
-                            yield self._leading_fields(wanted, raw[head + 2:head + 2 + n], pos + 16)
+                            type_def = self.types[type_index]
+                            yield type_def["name"], self._leading_fields(type_def, raw[head + 2:head + 2 + n], pos + 16)
                             break
             pos = raw.find(_SENTINEL, pos + 1, block.end)
+
+    def elements(self, block: Block, type_name: str) -> Iterator[dict]:
+        """Yield the leading fixed-size fields of every inline list element of a type."""
+        if type_name not in self.type_by_name:
+            raise SaveFormatError(f"Type {type_name} absent du schema")
+        return (fields for name, fields in self.walk(block) if name == type_name)
 
     def _leading_fields(self, type_def: dict, mask: bytes, cur: int) -> dict:
         out = {}
