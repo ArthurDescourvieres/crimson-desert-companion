@@ -6,7 +6,7 @@ import re
 
 from .save import Save
 
-DB_URL = "https://crimsondesert.th.gl/db/equipment/item_{}"
+DB_URL = "https://crimsondesert.th.gl/db/equipment/{}"
 WEAPON = re.compile(r"(OneHand|TwoHand)([A-Za-z]+)$")
 WEAPON_EXTRA = re.compile(r"(Gauntlet|Knuckle|Fist)", re.I)
 SOCKET_TYPE = "ItemSocketSaveData"
@@ -129,7 +129,8 @@ def build(save: Save, data: dict) -> dict:
 
 
 def db_url(name: str) -> str:
-    return DB_URL.format(name.lower())
+    slug = name.lower()
+    return DB_URL.format(slug if slug.startswith("item_") else f"item_{slug}")
 
 
 def find(query: str, data: dict) -> list[dict]:
