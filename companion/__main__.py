@@ -51,7 +51,8 @@ def weapon_line(item: dict) -> str:
             parts.append(f"{name} Nv {item[key]['now']}")
     parts.append(f"gemmes {item['sockets_filled']}/{item['sockets_unlocked']}")
     count = f" x{item['count']}" if item["count"] > 1 else ""
-    return f"  - {label(item)}{count} [{item['type']}] : {', '.join(parts)}"
+    line = f"  - {label(item)}{count} [{item['type']}] : {', '.join(parts)}"
+    return "\n".join([line] + [f"      · {label(gem)}" + (f" : {gem['effect_fr']}" if gem["effect_fr"] else "") for gem in item["sockets"]])
 
 
 def print_gear(state: dict) -> None:
@@ -66,6 +67,9 @@ def print_gear(state: dict) -> None:
         print(f"\nArmes de {name} :")
         for item in gear_set["weapons"]:
             print(weapon_line(item))
+    print("\nÉquipement abyssal en stock :")
+    for gem in gear_state["abyss_gear_owned"]:
+        print(f"  - {label(gem)} x{gem['count']} [{gem['kind']}]" + (f" : {gem['effect_fr']}" if gem["effect_fr"] else ""))
     print("\nArgent et ressources : " + ", ".join(f"{m['count']} {m['name']} [{m['internal']}]" for m in gear_state["money"]))
 
 

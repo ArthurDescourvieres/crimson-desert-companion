@@ -11,6 +11,7 @@ WEAPON = re.compile(r"(OneHand|TwoHand)([A-Za-z]+)$")
 WEAPON_EXTRA = re.compile(r"(Gauntlet|Knuckle|Fist)", re.I)
 SOCKET_TYPE = "ItemSocketSaveData"
 COMPANIONS = {4: "Damiane", 6: "Oongka"}
+ABYSS_GEAR = "_AbyssGear_"
 
 
 def weapon_type(name: str) -> str | None:
@@ -25,6 +26,14 @@ def _stat_at(values: list[float], level: int) -> float | None:
     return values[min(level, len(values) - 1)] if values else None
 
 
+def _gem_view(key: int, items: dict) -> dict:
+    info = items.get(key, {})
+    title = info.get("title") or {}
+    effect = info.get("effect") or {}
+    return {"key": key, "title_fr": title.get("fr"), "title_en": title.get("en"), "effect_fr": effect.get("fr"),
+            "kind": "stat" if info.get("name", "").startswith("Item_Stat_") else "skill", "url": db_url(info.get("name", ""))}
+
+
 def _item_view(state: dict, sockets: list[int], items: dict) -> dict:
     key = state.get("_itemKey")
     info = items.get(key, {})
@@ -34,7 +43,7 @@ def _item_view(state: dict, sockets: list[int], items: dict) -> dict:
     view = {"key": key, "name": name, "title_fr": title.get("fr"), "title_en": title.get("en"),
             "type": weapon_type(name), "level": level, "count": state.get("_stackCount", 1),
             "sockets_unlocked": state.get("_validSocketCount", 0), "sockets_filled": len(sockets),
-            "sockets": [(items.get(s, {}).get("title") or {}).get("fr") or str(s) for s in sockets]}
+            "sockets": [_gem_view(s, items) for s in sockets]}
     for stat in ("damage", "defense", "attack_speed", "critical"):
         values = info.get(stat) or []
         if values:
@@ -110,6 +119,8 @@ def build(save: Save, data: dict) -> dict:
         "companions": {name: {"weapons": sorted((v for v in views if _usable_weapon(v)), key=_power, reverse=True),
                               "other": [v for v in views if not v["type"]]}
                        for name, views in companions.items()},
+        "abyss_gear_owned": [dict(_gem_view(v["key"], items), count=v["count"])
+                             for v in _merge([v for v in inventory if ABYSS_GEAR in v["name"]])],
         "money": [{"name": v["title_fr"] or v["name"], "internal": v["name"], "count": v["count"]}
                   for v in inventory if v["name"].startswith("Money_")],
         "inventory": [{"title_fr": v["title_fr"], "title_en": v["title_en"], "name": v["name"], "count": v["count"]}
@@ -130,6 +141,7 @@ def find(query: str, data: dict) -> list[dict]:
         if needle in " ".join([info["name"], title.get("fr", ""), title.get("en", "")]).casefold():
             out.append({"key": key, "name": info["name"], "title_fr": title.get("fr"), "title_en": title.get("en"),
                         "type": weapon_type(info["name"]), "damage": info.get("damage"),
+                        "effect": (info.get("effect") or {}).get("fr"),
                         "defense": info.get("defense"), "attack_speed": info.get("attack_speed"),
                         "critical": info.get("critical"), "url": db_url(info["name"])})
     return out[:25]

@@ -15,7 +15,7 @@ CACHE = DATA_DIR / "gamedata.json"
 STATIC_DIR = "gamedata/binarystaticinfo__/bin/"
 LANGUAGES = {"fr": "fre", "en": "eng"}
 CATEGORIES = {0: "side", 12: "regional", 13: "main"}
-CACHE_VERSION = 2
+CACHE_VERSION = 4
 _LOC_KEY = re.compile(rb"[\x05-\x14]\x00\x00\x00(\d{5,20})")
 _MISSION_PARENT_OFFSET = 33
 _STAT_DAMAGE = re.compile(rb"\x42\x42\x0f\x00(.{4})", re.S)
@@ -100,6 +100,13 @@ def _level_by_refinement(key: bytes, body: bytes, row: dict) -> list[int]:
     return values
 
 
+def _effect_text(texts: dict[str, str]) -> dict[str, str] | None:
+    """Keep what follows the generic intro of an item description, without markup."""
+    if "<br/><br/>" not in texts.get("en", ""):
+        return None
+    return {lang: re.sub(r"<[^>]+>", " ", text.rsplit("<br/><br/>", 1)[-1]).strip() for lang, text in texts.items()}
+
+
 def _read_strings(game: Path, table: str) -> dict[str, dict[str, str]]:
     strings = {}
     for lang, folder in LANGUAGES.items():
@@ -159,8 +166,9 @@ def build(game: Path) -> dict:
     item_body = static("iteminfo.staticinfobody")
     items = {}
     for row in read_rows(static("iteminfo.staticinfoheader"), item_body):
-        texts = _texts(item_body, row, item_strings, 1)
+        texts = _texts(item_body, row, item_strings, 2)
         items[row["key"]] = {"name": row["name"], "title": texts[0] if texts else None,
+                             "effect": _effect_text(texts[1]) if len(texts) > 1 else None,
                              "damage": _stat_by_level(_STAT_DAMAGE, item_body, row),
                              "defense": _stat_by_level(_STAT_DEFENSE, item_body, row),
                              "attack_speed": _level_by_refinement(_STAT_ATTACK_SPEED, item_body, row),

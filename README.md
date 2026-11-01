@@ -63,7 +63,8 @@ L'outil ne fait que lire : il n'écrit jamais dans la sauvegarde ni dans le doss
 ## Limites connues
 
 - **Lu :** quêtes, missions, défis, armes, objets et ressources. Les compétences ne sont pas encore lues.
-- **Statistiques d'armes :** attaque, défense, vitesse et critique seulement. Le style de combat, les effets passifs et l'effet des gemmes ne sont pas lus.
+- **Statistiques d'armes :** attaque, défense, vitesse et critique seulement. Le style de combat et les effets passifs ne sont pas lus.
+- **Gemmes :** celles posées et en stock sont lues avec leur description du jeu. Tous les pourcentages n'y figurent pas.
 - **États :** la table d'états vient d'un projet tiers. Une mission est considérée comme faite si elle a une date de fin ou l'état terminé.
 - **Défis :** les compteurs sont approximatifs, car le total peut inclure des variantes.
 - **Mises à jour du jeu :** le format peut changer. L'outil s'arrête alors avec une erreur plutôt que de donner une avancée fausse.
