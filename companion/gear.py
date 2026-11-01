@@ -135,8 +135,8 @@ def find(query: str, data: dict) -> list[dict]:
     return out[:25]
 
 
-def catalog(type_filter: str, data: dict, limit: int = 15) -> dict:
-    """Strongest weapons of a family at +0 and fully refined. Names can spoil: see the agent rules."""
+def catalog(type_filter: str, data: dict) -> dict:
+    """All weapons of a family, strongest first, at +0 and fully refined. Names can spoil: see the agent rules."""
     rows = [{"name": info["name"], "title_fr": (info.get("title") or {}).get("fr"),
              "title_en": (info.get("title") or {}).get("en"), "type": weapon_type(info["name"]),
              "base": info["damage"][0], "max": info["damage"][-1],
@@ -146,4 +146,4 @@ def catalog(type_filter: str, data: dict, limit: int = 15) -> dict:
             if info.get("damage") and info.get("title") and type_filter.casefold() in (weapon_type(info["name"]) or "").casefold()]
     rows.sort(key=lambda r: (r["max"], r["base"]), reverse=True)
     families = collections.Counter(weapon_type(i["name"]) for i in data["items"].values() if i.get("damage") and weapon_type(i["name"]))
-    return {"families": dict(families.most_common()), "weapons": rows[:limit]}
+    return {"families": dict(families.most_common()), "matching": len(rows), "weapons": rows}
