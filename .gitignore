@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+
+# Generated from the player's save and game files: stays on this PC
+data/
+state/
+config.local.json
+*.save
+*.raw
+.claude/settings.local.json

@@ -1,0 +1,2 @@
+cryptography>=46
+lz4>=4.4
